@@ -1,0 +1,4 @@
+world_size: 4
+mem: 10e6
+warmup: 5
+steps: 1

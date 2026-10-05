@@ -1,0 +1,19 @@
+defaults:
+  - base
+  - override model: xl
+
+world_size: 2
+
+init:
+  _target_: cs336_systems.bench.init_model
+  wrapper:
+    _target_: cs336_systems.parallelism.DDP
+    _partial_: true
+  batch_size: 4
+  do_fuse: false
+
+funcs:
+  forward: cs336_systems.functions.forward
+  backward: cs336_systems.functions.ddp_backward
+  opt_step: cs336_systems.functions.ddp_opt_step
+

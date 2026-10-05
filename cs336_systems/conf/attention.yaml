@@ -1,0 +1,20 @@
+defaults:
+ - _self_
+ - model: small
+
+
+init:
+  _target_: cs336_systems.bench.init_attention
+  batch_size: 8
+  d_model: 16
+  seq_len: 256
+  do_fuse: false
+
+funcs:
+  forward: cs336_systems.functions.attention_forward
+  backward: cs336_systems.functions.attention_backward
+
+# bench
+world_size: 1
+warmup: 5
+steps: 100

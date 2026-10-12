@@ -1,0 +1,32 @@
+defaults:
+ - _self_
+ - model: small
+ - optimizer: adamw
+
+
+init:
+  _target_: cs336_systems.bench.init_model
+  model: ${model}
+  optimizer: ${optimizer}
+  batch_size: 4
+  do_fuse: false
+
+model:
+  _target_: cs336_basics.model.BasicsTransformerLM
+  vocab_size: 10000
+  context_length: 512
+  num_layers: ???
+  num_heads: ???
+  d_ff: ???
+
+funcs:
+  # forward: cs336_systems.functions.forward
+  # backward: cs336_systems.functions.backward
+  opt_step: cs336_systems.functions.opt_step
+  # mixed_fwd: cs336_systems.functions.mixed_forward
+  # mixed_bwd: cs336_systems.functions.mixed_backward
+
+# bench
+world_size: 1
+warmup: 5
+steps: 10

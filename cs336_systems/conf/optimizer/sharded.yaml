@@ -1,0 +1,5 @@
+_target_: cs336_systems.parallelism.ShardedOptimizer
+_partial_: true
+optimizer_cls:
+  _target_: hydra.utils.get_class
+  path: cs336_basics.optimizer.AdamW

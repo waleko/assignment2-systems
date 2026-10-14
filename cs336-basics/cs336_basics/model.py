@@ -12,6 +12,7 @@ import torch.nn as nn
 from einops import einsum, rearrange
 from jaxtyping import Bool, Float, Int
 from torch import Tensor
+from torch.utils.checkpoint import checkpoint
 
 from cs336_basics.nn_utils import softmax
 
@@ -186,6 +187,8 @@ class BasicsTransformerLM(nn.Module):
         num_heads: int,
         d_ff: int,
         rope_theta: float | None = 10_000.0,
+        checkpointing_k: int | None = None,
+        fuse_block: bool = False,
     ):
         # Store the model configuration for serialization / deserialization
         self.config = {
@@ -199,15 +202,18 @@ class BasicsTransformerLM(nn.Module):
         self.positional_encoder = (
             RotaryEmbedding(context_length, d_head, rope_theta) if rope_theta is not None else None
         )
+        
+        maybe_fuse = (lambda x: torch.compile(x, fullgraph=True)) if fuse_block else (lambda x: x)
+        self.checkpointing_k = checkpointing_k
 
         self.layers = nn.ModuleList(
             [
-                TransformerBlock(
+                maybe_fuse(TransformerBlock(
                     d_model=d_model,
                     num_heads=num_heads,
                     d_ff=d_ff,
                     positional_encoder=self.positional_encoder,
-                )
+                ))
                 for _ in range(num_layers)
             ]
         )
@@ -248,9 +254,13 @@ class BasicsTransformerLM(nn.Module):
         # x = self.positional_encoder(embedded_tokens, positions)
         x = embedded_tokens
 
-        for layer in self.layers:
+        for i, layer in enumerate(self.layers):
             # (batch size, sequence_length, d_model)
-            x = layer(x)
+            if self.checkpointing_k is not None and i % self.checkpointing_k == 0:
+                x = checkpoint(layer, x, use_reentrant=False)
+            else:
+                x = layer(x)
+            
         # (batch size, sequence_length, d_model)
         x = self.ln_final(x)
         # (batch size, sequence_length, vocab_size)
@@ -355,7 +365,7 @@ class TransformerBlock(nn.Module):
         d_model: int,
         num_heads: int,
         d_ff: int,
-        positional_encoder: RotaryEmbedding | None,
+        positional_encoder: RotaryEmbedding | None
     ):
         super().__init__()
         self.attn = CausalMultiHeadSelfAttention(
